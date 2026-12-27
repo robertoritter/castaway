@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- The author's site, cube4code.com, is shown at the bottom right of the interactive screen, on a line of its own below the editor. It is hidden when the terminal is too narrow.
+
 ## 0.2.1
 
 - **Castaway no longer moves to another server by itself.** With two servers and the active one off, the conversation used to go to the other one without a question. Now the interactive screen asks (try again, use another one for this session, add or change a server, or quit) and sends nothing before the answer; `-p` ends with an error and a non-zero exit code; in RPC the prompt ends in an error. A message sent while the server is off fails at once, without a request to any server.
