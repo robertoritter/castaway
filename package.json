@@ -29,7 +29,11 @@
     "coding-agent",
     "qwen",
     "llama.cpp",
-    "local-llm"
+    "local-llm",
+    "ollama",
+    "lm-studio",
+    "ai-agent",
+    "cli"
   ],
   "pi": {
     "extensions": [

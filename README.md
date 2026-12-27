@@ -6,6 +6,8 @@ A lean coding agent for **local models**, built on [Pi](https://pi.dev). Made fo
 
 Small local models run well when the agent around them stays out of the way: a short prompt, a stable cache, clear errors and guard rails. Castaway is that agent.
 
+Looking for an alternative to OpenCode, Aider or Pi itself for local models? Castaway is made for small models, on your own machine.
+
 Before 0.0.3, Castaway was called Cube4Qwen. Settings in `~/.cube4qwen` are moved automatically on the first run, and `CUBE4QWEN_*` variables still work.
 
 ## What it does
@@ -53,6 +55,12 @@ castaway
 ```
 
 The first run asks for the server address and, if the server has one, its API key (stored in `~/.castaway/auth.json`, readable only by you, or taken from `CASTAWAY_API_KEY`). `/setup` runs it again.
+
+To update to the latest version:
+
+```bash
+npm install -g castaway-cli@latest
+```
 
 ## Use
 
@@ -118,6 +126,8 @@ npm start
 
 MIT. Built on [Pi](https://github.com/earendil-works/pi) (MIT).
 
+The author's site: [cube4code.com](https://cube4code.com).
+
 ---
 
 ## Português
@@ -127,6 +137,8 @@ Um agente de programação enxuto para **modelos locais**, construído sobre o [
 [English](#castaway) · **Português**
 
 Modelos locais pequenos rendem bem quando o agente em volta não atrapalha: prompt curto, cache estável, erros claros e proteções. O Castaway é esse agente.
+
+Procurando uma alternativa ao OpenCode, ao Aider ou ao próprio Pi para rodar modelos locais? O Castaway é feito para modelos pequenos, na sua máquina.
 
 Antes da versão 0.0.3, o Castaway se chamava Cube4Qwen. As configurações em `~/.cube4qwen` são movidas sozinhas na primeira execução, e as variáveis `CUBE4QWEN_*` continuam valendo.
 
@@ -175,6 +187,12 @@ castaway
 ```
 
 Na primeira vez, ele pede o endereço do servidor e, se o servidor tiver, a chave de API (guardada em `~/.castaway/auth.json`, legível só por você, ou lida de `CASTAWAY_API_KEY`). O `/setup` repete a configuração.
+
+Para atualizar para a versão mais recente:
+
+```bash
+npm install -g castaway-cli@latest
+```
 
 ### Uso
 
@@ -239,3 +257,5 @@ npm start
 ### Licença
 
 MIT. Construído sobre o [Pi](https://github.com/earendil-works/pi) (MIT).
+
+O site do autor: [cube4code.com](https://cube4code.com).
