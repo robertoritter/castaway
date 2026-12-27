@@ -22,7 +22,7 @@ const bashCall = (id, command) => [
   chunk({}, "tool_calls"),
 ];
 
-test("a real run: a command runs in bash, and one outside the project is refused", { timeout: 120_000 }, async () => {
+test("a real run: a command runs in bash, and one outside the project is refused even with auto-approve", { timeout: 120_000 }, async () => {
   const base = mkdtempSync(join(tmpdir(), "castaway-e2e-"));
   const home = join(base, "home");
   const project = join(base, "project");
@@ -65,7 +65,7 @@ test("a real run: a command runs in bash, and one outside the project is refused
   try {
     const cli = fileURLToPath(new URL("../bin/castaway.mjs", import.meta.url));
     // A home of its own: nobody's instruction files or saved rules take part.
-    const env = { ...process.env, CASTAWAY_HOME: home, HOME: home, USERPROFILE: home, CASTAWAY_AUTO_APPROVE: "", CASTAWAY_NO_CHECKS: "1" };
+    const env = { ...process.env, CASTAWAY_HOME: home, HOME: home, USERPROFILE: home, CASTAWAY_AUTO_APPROVE: "1", CASTAWAY_NO_CHECKS: "1" };
     const child = spawn(process.execPath, [cli, "--no-session", "-p", "list the files"], { cwd: project, env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     child.stdout.on("data", (d) => (out += d));

@@ -2,6 +2,8 @@
 
 ## 0.2.2
 
+- **A command that reaches outside the project always asks.** `rm -rf ../other-folder` used to run without a question under `CASTAWAY_AUTO_APPROVE=1`, after "allow everything in this project" or after "always allow rm". Now every part of a command is checked before any earlier permission: paths, redirections (`> ../x`), option values (`--out=../x`), `~` and `$HOME`, `sh -c '...'`, and links inside the project that lead outside. Interactive runs ask each time, with nothing to remember; runs with auto-approve block it. This includes `/tmp`.
+- Not recognized: a path built while the command runs (other variables, code inside a script).
 - The author's site, cube4code.com, is shown at the bottom right of the interactive screen, on a line of its own below the editor. It is hidden when the terminal is too narrow.
 
 ## 0.2.1

@@ -117,6 +117,9 @@ export default function permissions(pi: ExtensionAPI): void {
       const need = needsApproval(event.toolName, input, ctx.cwd, grants, [...readableRoots()], [...skillRoots()]);
       // Non-interactive runs cannot ask. Allow only when the user opted in, and never outside the project.
       if (autoApprove && need.ask && need.kind !== "outside" && !need.warning) return undefined;
+      if (autoApprove && need.ask && need.kind === "outside") {
+        return { block: true, reason: "Not allowed without approval in non-interactive mode: it reaches outside the project. Do not retry it; stay inside the project." };
+      }
       return { block: true, reason: "Not allowed without approval in non-interactive mode (set CASTAWAY_AUTO_APPROVE=1)." };
     }
 

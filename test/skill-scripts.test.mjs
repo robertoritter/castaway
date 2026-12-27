@@ -236,5 +236,8 @@ test("wildcards and braces in the path still point at the skill", () => {
     "node .cl*/skills/local/scripts/doctor.mjs",
   ]) assert.ok(check(c).ask, c);
   assertAsks(`node ${home}/.claude/skills/*/scripts/doctor.mjs`);
-  for (const c of ["node *.mjs", `ls ${home}/.cl*/skills`, "node sr*/main.mjs"]) assert.equal(check(c).ask, false, c);
+  for (const c of ["node *.mjs", "node sr*/main.mjs"]) assert.equal(check(c).ask, false, c);
+  // Only listing it runs nothing, but the folder is outside the project, which always asks.
+  const list = check(`ls ${home}/.cl*/skills`);
+  assert.ok(list.ask && list.kind === "outside" && !/shipped by/.test(list.warning ?? ""));
 });

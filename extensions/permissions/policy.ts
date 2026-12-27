@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shellPath, realPath, within } from "../shared/paths.ts";
+import { outsidePath } from "./outside.ts";
 import { expandHome, skillRunBy } from "./skill-scripts.ts";
 
 /** Commands that run without asking: read-only inspection, tests and type checks. */
@@ -32,7 +33,6 @@ const RISKY_SYNTAX = /[;&|<>`$\n]|\bfind\b.*\s-(exec|execdir|delete|ok)\b/;
 const DOWNLOADS =
   /(^|\s|;|&&|\|\|?)(curl|wget|npm (i|install|add|ci)|pnpm (i|install|add)|yarn (add|install)|bun (add|install|i)|pip3? install|uv (pip|add)|brew install|apt(-get)? install|cargo install|go install|git (clone|pull|fetch)|npx(?! tsc --noEmit))(\s|$)/;
 
-/** Arguments that point outside the project folder: absolute, home-relative or going up. */
 /**
  * Arguments that point outside the project folder. Absolute and ~ paths count as outside
  * unless they resolve inside the project root (when one is given); ".." always counts.
@@ -124,7 +124,7 @@ const DESTRUCTIVE_FIND = /\bfind\b.*\s-(exec|execdir|delete|ok)\b/;
 /** Read-only commands and test runs, alone or joined by |, &&, || or ; (quotes respected). */
 export function isSafeCommand(command: string, root?: string): boolean {
   const { segments, risky } = splitCommand(command);
-  if (risky) return false;
+  if (risky || (root !== undefined && outsidePath(command, root) !== undefined)) return false;
   return segments.every(
     (seg) =>
       seg !== "" &&
@@ -313,6 +313,12 @@ export function needsApproval(
       return { ask: true, kind: "edit", title: `Copy ${basename(copy.src)} to ${copy.dest}` };
     }
     const downloads = downloadsOrInstalls(command);
+    // Checked before every grant, and without a family: a grant covers the project only.
+    const outside = outsidePath(raw, root, readable);
+    if (outside !== undefined) {
+      const warning = `This command reaches outside the project: ${outside}.`;
+      return { ask: true, kind: "outside", title: `Run: ${raw}`, warning: warning + (downloads ? " It also downloads or installs software." : "") };
+    }
     const family = commandFamily(command);
     if (!downloads && (isSafeCommand(command, root) || grants.all || grants.families.has(family))) return { ask: false };
     return {
