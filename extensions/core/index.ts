@@ -1,7 +1,7 @@
-// Core extension: startup logo, terminal title, /exit and a non-interactive environment for commands.
+// Core extension: startup logo, terminal title, author's site, /exit and a non-interactive environment for commands.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { ansiColors, renderLogo } from "./logo.ts";
+import { ansiColors, renderLogo, siteLine } from "./logo.ts";
 import { packageVersion } from "../shared/version.ts";
 
 /**
@@ -31,6 +31,12 @@ export default function core(pi: ExtensionAPI): void {
       const lines = ["", ...logo.map((l) => ` ${l}`), "", ` ${info}`, ` ${keys}`, ""];
       return { render: () => lines, invalidate: () => {} };
     });
+    // A widget keeps Pi's own footer (tokens, model, mode) as it is; setFooter would replace it.
+    ctx.ui.setWidget(
+      "site",
+      () => ({ render: (width) => [siteLine(width)], invalidate: () => {} }),
+      { placement: "belowEditor" },
+    );
   });
 
   // Pi's own command is /quit; /exit is what people type first.

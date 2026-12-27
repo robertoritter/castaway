@@ -56,19 +56,35 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** ANSI colors: true color when the terminal says it supports it, 256 colors otherwise. */
-export function ansiColors(env: NodeJS.ProcessEnv = process.env): LogoColors {
+/** Foreground color: true color when the terminal says it supports it, 256 colors otherwise. */
+function foreground(env: NodeJS.ProcessEnv): (hex: string, fallback: number) => string {
   const trueColor = /truecolor|24bit/i.test(env.COLORTERM ?? "");
-  const fg = (hex: string, fallback: number) => {
+  return (hex, fallback) => {
     if (!trueColor) return `\x1b[38;5;${fallback}m`;
     const [r, g, b] = hexToRgb(hex);
     return `\x1b[38;2;${r};${g};${b}m`;
   };
+}
+
+export function ansiColors(env: NodeJS.ProcessEnv = process.env): LogoColors {
+  const fg = foreground(env);
   return {
     sea: fg(BRAND_SEA, 38),
     sand: fg(BRAND_SAND, 214),
     reset: "\x1b[39m",
   };
+}
+
+const SITE = "cube4code.com";
+
+/** The author's site at the right edge, one column in; nothing when the terminal is too narrow. */
+export function siteLine(width: number, env: NodeJS.ProcessEnv = process.env): string {
+  if (width < SITE.length + 2) return "";
+  const fg = foreground(env);
+  const purple = fg("#A889FF", 141);
+  const gray = fg("#98A2B3", 247);
+  const white = fg("#FFFFFF", 231);
+  return `${" ".repeat(width - SITE.length - 1)}${white}cube${purple}4${white}code${gray}.com\x1b[39m `;
 }
 
 export const BRAND_SEA = "#0EA5E9";
