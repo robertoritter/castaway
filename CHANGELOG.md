@@ -8,6 +8,7 @@
 - **Reasoning has a limit of its own.** On llama.cpp, half of each response is kept for the answer; before, a long plan could use all of it and the file being written came out cut. `"reasoningLimit": 6000` in `castaway.json` sets it in tokens, `0` turns it off, and `/castaway` shows it. Other servers take no such limit per request.
 - **A file cut by the token limit is written in parts.** The cut call is still not executed; the model is now told to start with a short `write` and add the rest with `edit`, instead of sending the whole file again.
 - **Checked work is finished work.** When the model repeats a check that already passed and no project file changed since, the result says so and asks for the final answer. The command still runs. `CASTAWAY_NO_RECHECK_NOTE=1` turns it off.
+- **Where the time went.** Each request ends with a line that separates the model, the tools and the wait for your answers. The same numbers are kept in the session file as a `castaway-time` entry, which the model never sees.
 - The terminal title is "Castaway - folder" instead of Pi's "π - folder".
 
 ## 0.2.3
