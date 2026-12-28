@@ -28,3 +28,18 @@ test("commands get an environment that never waits for a pager, an editor or a p
     process.env = before;
   }
 });
+
+test("the terminal title says Castaway, whenever Pi writes it", async () => {
+  const { castawayTitle, nameTerminal } = await import("../extensions/core/title.ts");
+  assert.equal(castawayTitle("π - my-app"), "Castaway - my-app");
+  assert.equal(castawayTitle("π - fix login - my-app"), "Castaway - fix login - my-app");
+  assert.equal(castawayTitle("notes - π - x"), "notes - π - x");
+
+  /** @type {string[]} */
+  const written = [];
+  const terminal = { setTitle: (/** @type {string} */ title) => void written.push(title) };
+  nameTerminal(terminal);
+  nameTerminal(terminal); // a new session sets the header again
+  terminal.setTitle("π - my-app");
+  assert.deepEqual(written, ["Castaway - my-app"]);
+});

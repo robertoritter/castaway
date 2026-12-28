@@ -3,6 +3,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { ansiColors, renderLogo, siteLine } from "./logo.ts";
 import { packageVersion } from "../shared/version.ts";
+import { nameTerminal } from "./title.ts";
 
 /**
  * Commands the model runs get no terminal to answer in, so nothing may stop to page output,
@@ -22,9 +23,9 @@ export default function core(pi: ExtensionAPI): void {
 
   pi.on("session_start", (_event, ctx) => {
     if (!ctx.hasUI) return;
-    ctx.ui.setTitle("Castaway");
     ctx.ui.setHiddenThinkingLabel("thinking… (ctrl+t to show)");
-    ctx.ui.setHeader((_tui, theme) => {
+    ctx.ui.setHeader((tui, theme) => {
+      nameTerminal(tui.terminal);
       const logo = renderLogo(ansiColors());
       const info = theme.fg("dim", `v${version} · a lean local coding agent`);
       const keys = theme.fg("dim", "esc interrupt · ctrl+c clear/exit · / commands · ! bash · ctrl+o more");

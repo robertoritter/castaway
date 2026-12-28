@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The terminal title is "Castaway - folder" instead of Pi's "π - folder".
+
 ## 0.2.3
 
 - **A command that reaches outside the project always asks.** `rm -rf ../other-folder` used to run without a question under `CASTAWAY_AUTO_APPROVE=1`, after "allow everything in this project" or after "always allow rm". Now every part of a command is checked before any earlier permission: paths, redirections (`> ../x`), option values (`--out=../x`), `~` and `$HOME`, `sh -c '...'`, and links inside the project that lead outside. Interactive runs ask each time, with nothing to remember; runs with auto-approve block it. This includes `/tmp`.
