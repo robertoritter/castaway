@@ -5,8 +5,9 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shellPath, realPath, within } from "../shared/paths.ts";
-import { outsidePath } from "./outside.ts";
+import { follow, outsidePath } from "./outside.ts";
 import { expandHome, skillRunBy } from "./skill-scripts.ts";
+import { inTemp, type TempFolder, tempFolders } from "./temp.ts";
 
 /** Commands that run without asking: read-only inspection, tests and type checks. */
 const SAFE: RegExp[] = [
@@ -37,7 +38,7 @@ const DOWNLOADS =
  * Arguments that point outside the project folder. Absolute and ~ paths count as outside
  * unless they resolve inside the project root (when one is given); ".." always counts.
  */
-function pointsOutside(command: string, root?: string): boolean {
+function pointsOutside(command: string, root?: string, temps: readonly TempFolder[] = []): boolean {
   return command
     .split(/\s+/)
     .slice(1)
@@ -48,7 +49,7 @@ function pointsOutside(command: string, root?: string): boolean {
       if (!/^(\/|~|[A-Za-z]:[\\/])/.test(arg)) return false;
       if (!root) return true;
       const path = arg.startsWith("~") ? join(homedir(), arg.slice(1)) : shellPath(arg);
-      return !insideProject(root, path);
+      return !insideProject(root, path) && !inTemp(realPath(path), temps, false);
     });
 }
 
@@ -122,14 +123,14 @@ export function splitCommand(command: string): { segments: string[]; risky: bool
 const DESTRUCTIVE_FIND = /\bfind\b.*\s-(exec|execdir|delete|ok)\b/;
 
 /** Read-only commands and test runs, alone or joined by |, &&, || or ; (quotes respected). */
-export function isSafeCommand(command: string, root?: string): boolean {
+export function isSafeCommand(command: string, root?: string, temps: readonly TempFolder[] = []): boolean {
   const { segments, risky } = splitCommand(command);
-  if (risky || (root !== undefined && outsidePath(command, root) !== undefined)) return false;
+  if (risky || (root !== undefined && outsidePath(command, root, [], temps) !== undefined)) return false;
   return segments.every(
     (seg) =>
       seg !== "" &&
       !DESTRUCTIVE_FIND.test(seg) &&
-      !pointsOutside(seg, root) &&
+      !pointsOutside(seg, root, temps) &&
       (SAFE.some((re) => re.test(seg)) || /^cd(\s|$)/.test(seg)),
   );
 }
@@ -208,8 +209,11 @@ export class Grants {
   all = false;
   edits = false;
   families = new Set<string>();
+  /** Temporary folders allowed for this session, never saved. */
+  temps: TempFolder[] = [];
 
   reset(): void {
+    this.temps = [];
     this.all = false;
     this.edits = false;
     this.families.clear();
@@ -218,7 +222,19 @@ export class Grants {
 
 export type Need =
   | { ask: false }
-  | { ask: true; kind: "edit" | "command" | "outside"; title: string; warning?: string; family?: string; exact?: boolean };
+  | { ask: true; kind: "edit" | "command" | "outside"; title: string; warning?: string; family?: string; exact?: boolean; temps?: TempFolder[] };
+
+/** The fewest temporary folders that would make `covered` true, or undefined when none would. */
+function tempsThatCover(covered: (temps: TempFolder[]) => boolean, allowed: readonly TempFolder[]): TempFolder[] | undefined {
+  const more = tempFolders().filter((t) => !allowed.some((a) => a.real === t.real));
+  return [...more.map((t) => [t]), ...(more.length > 1 ? [more] : [])].find((set) => covered([...allowed, ...set]));
+}
+
+/** Adds the temporary folders the user may allow, when they are all that puts the call outside. */
+function outsideNeed(title: string, covered: (temps: TempFolder[]) => boolean, grants: Grants, warning?: string): Need {
+  const temps = tempsThatCover(covered, grants.temps);
+  return { ask: true, kind: "outside", title, ...(warning ? { warning } : {}), ...(temps ? { temps } : {}) };
+}
 
 /**
  * Decides whether a tool call needs the user's approval.
@@ -269,10 +285,11 @@ export function needsApproval(
 ): Need {
   const written = typeof input.path === "string" ? input.path : undefined;
   const path = written === undefined ? undefined : toolPath(written);
+  const covers = (file: string, temps: readonly TempFolder[]): boolean => inTemp(follow(root, file), temps, false);
 
   if (toolName === "read" || toolName === "grep" || toolName === "find" || toolName === "ls") {
-    if (path && !insideProject(root, path) && !insideAny(readable, path)) {
-      return { ask: true, kind: "outside", title: `Read outside the project: ${written}` };
+    if (path && !insideProject(root, path) && !insideAny(readable, path) && !covers(path, grants.temps)) {
+      return outsideNeed(`Read outside the project: ${written}`, (temps) => covers(path, temps), grants);
     }
     return { ask: false };
   }
@@ -280,7 +297,8 @@ export function needsApproval(
   if (toolName === "edit" || toolName === "write") {
     if (!path) return { ask: false }; // Pi rejects it anyway
     if (!insideProject(root, path)) {
-      return { ask: true, kind: "outside", title: `${toolName === "edit" ? "Edit" : "Write"} outside the project: ${written}` };
+      if (covers(path, grants.temps)) return { ask: false };
+      return outsideNeed(`${toolName === "edit" ? "Edit" : "Write"} outside the project: ${written}`, (temps) => covers(path, temps), grants);
     }
     if (grants.edits || grants.all) return { ask: false };
     const edits = Array.isArray(input.edits) ? input.edits.length : 0;
@@ -314,13 +332,14 @@ export function needsApproval(
     }
     const downloads = downloadsOrInstalls(command);
     // Checked before every grant, and without a family: a grant covers the project only.
-    const outside = outsidePath(raw, root, readable);
+    const outside = outsidePath(raw, root, readable, grants.temps);
     if (outside !== undefined) {
       const warning = `This command reaches outside the project: ${outside}.`;
-      return { ask: true, kind: "outside", title: `Run: ${raw}`, warning: warning + (downloads ? " It also downloads or installs software." : "") };
+      if (downloads) return { ask: true, kind: "outside", title: `Run: ${raw}`, warning: `${warning} It also downloads or installs software.` };
+      return outsideNeed(`Run: ${raw}`, (temps) => outsidePath(raw, root, readable, temps) === undefined, grants, warning);
     }
     const family = commandFamily(command);
-    if (!downloads && (isSafeCommand(command, root) || grants.all || grants.families.has(family))) return { ask: false };
+    if (!downloads && (isSafeCommand(command, root, grants.temps) || grants.all || grants.families.has(family))) return { ask: false };
     return {
       ask: true,
       kind: "command",

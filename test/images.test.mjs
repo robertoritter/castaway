@@ -6,7 +6,7 @@ import { join } from "node:path";
 import images from "../extensions/images/index.ts";
 import { ImageBox, typedPath, withImageMarkers } from "../extensions/images/box.ts";
 import { hasWords, imagesNamedIn, imageType, isPastedFile, NO_QUESTION, withMarkers } from "../extensions/images/images.ts";
-import { needsApproval } from "../extensions/permissions/policy.ts";
+import { Grants, needsApproval } from "../extensions/permissions/policy.ts";
 import { realPath } from "../extensions/shared/paths.ts";
 import { readableRoots } from "../extensions/shared/readable.ts";
 
@@ -145,7 +145,7 @@ test("reading Castaway's own paste files asks nothing; other temp files still as
   const other = join(tmpdir(), "castaway-not-pasted.png");
   cleanup.push(other);
   writeFileSync(other, PNG);
-  const asks = (/** @type {string} */ path) => needsApproval("read", { path }, dir, /** @type {any} */ ({}), [...readableRoots()], []).ask;
+  const asks = (/** @type {string} */ path) => needsApproval("read", { path }, dir, new Grants(), [...readableRoots()], []).ask;
   assert.equal(asks(pasted), true);
 
   load(false)(`veja ${pasted} e ${other} e ${dragged}`);

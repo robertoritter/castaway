@@ -76,7 +76,7 @@ Start it in a project folder and ask for what you need.
 | `/server` | Switch model servers, add one, or remove one (menu, or `remove <name>`) |
 | `/plan` | The plan being executed; `clear` drops it |
 | `/mode model` | Use the current model whenever this mode is picked; `model clear` stops it |
-| `/permissions` | What is allowed; `reset` clears this session, `forget` clears this project's saved rules |
+| `/permissions` | What is allowed, the temporary folder included; `reset` clears this session, `forget` clears this project's saved rules |
 | `/instructions` | Condensed instruction files; `redo` condenses again |
 | `/castaway` | Each server's model, context and key status |
 | `/thinking` | Reasoning level; `off` really turns reasoning off on llama.cpp |
@@ -208,7 +208,7 @@ Abra numa pasta de projeto e peça o que precisa. As telas e mensagens do Castaw
 | `/server` | Trocar de servidor de modelos, adicionar um, ou remover um (menu, ou `remove <nome>`) |
 | `/plan` | O plano em execução; `clear` descarta |
 | `/mode model` | Usar o modelo atual sempre que este modo for escolhido; `model clear` desfaz |
-| `/permissions` | O que está liberado; `reset` limpa a sessão, `forget` apaga as regras salvas do projeto |
+| `/permissions` | O que está liberado, incluindo a pasta temporária; `reset` limpa a sessão, `forget` apaga as regras salvas do projeto |
 | `/instructions` | Arquivos de instrução condensados; `redo` condensa de novo |
 | `/castaway` | Modelo, contexto e chave de cada servidor |
 | `/thinking` | Nível de raciocínio; `off` desliga o raciocínio de verdade no llama.cpp |

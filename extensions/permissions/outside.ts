@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realPath, shellPath, within } from "../shared/paths.ts";
+import { inTemp, removes, type TempFolder } from "./temp.ts";
 
 interface Word {
   text: string;
@@ -183,7 +184,7 @@ function parseScript(source: string): Script {
 }
 
 /** The place a path really leads to, following links one part at a time as the system does. */
-function follow(folder: string, path: string): string {
+export function follow(folder: string, path: string): string {
   const start = isAbsolute(path) ? parse(path).root : realPath(folder);
   const parts = (isAbsolute(path) ? path.slice(start.length) : path).split(/[\\/]/).filter((p) => p !== "" && p !== ".");
   let at = start;
@@ -263,13 +264,14 @@ function inPath(command: string): boolean {
 
 /**
  * The first path in the command that leads outside the project, as written, or undefined.
- * Folders in `readable` may be read, never changed.
+ * Folders in `readable` may be read, never changed. Those in `temps` were allowed for the
+ * session (see temp.ts).
  */
-export function outsidePath(command: string, root: string, readable: readonly string[] = []): string | undefined {
-  return outsideFrom(command, root, readable, 0, [resolve(root)]);
+export function outsidePath(command: string, root: string, readable: readonly string[] = [], temps: readonly TempFolder[] = []): string | undefined {
+  return outsideFrom(command, root, readable, temps, 0, [resolve(root)]);
 }
 
-function outsideFrom(command: string, root: string, readable: readonly string[], depth: number, start: string[]): string | undefined {
+function outsideFrom(command: string, root: string, readable: readonly string[], temps: readonly TempFolder[], depth: number, start: string[]): string | undefined {
   if (depth > 5) return command;
   const realRoot = realPath(root);
   const inside = (folder: string, path: string): boolean => within(realRoot, follow(folder, path));
@@ -290,6 +292,8 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
       READS.test(name) ||
       (name === "find" && !args.some((w) => FIND_ACTS.test(w.text))) ||
       (name === "sed" && args[1]?.text === "-n" && /^[\d,$]+p$/.test(args[2]?.text ?? ""));
+    // Any word counts, not only the first: "xargs rm", "find … -delete".
+    const removing = removes(args.map((w) => basename(w.text))) || (name === "find" && !reads);
     const pattern =
       PATTERN_FIRST.test(name) && !args.some((w) => PATTERN_OPTION.test(w.text)) ? args.slice(1).find((w) => !w.text.startsWith("-")) : undefined;
 
@@ -299,7 +303,7 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
         if (!/[\\/]/.test(path) || SYSTEM_BIN.test(path) || (isAbsolute(path) && inPath(path))) continue;
         // A virtual environment's python is a link to one outside; what counts is where it is named.
         const named = (folder: string): boolean => within(resolve(root), resolve(folder, path)) || within(realRoot, resolve(folder, path));
-        if (now.every((f) => (/(^|[\\/])\.\.([\\/]|$)/.test(path) ? inside(f, path) : named(f)))) continue;
+        if (now.every((f) => (/(^|[\\/])\.\.([\\/]|$)/.test(path) ? inside(f, path) : named(f)) || inTemp(follow(f, path), temps, false))) continue;
         return word.text;
       }
       // Printed text is not a path, unless another command receives it.
@@ -312,6 +316,7 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
         for (const folder of now) {
           if (inside(folder, path)) continue;
           const target = follow(folder, path);
+          if (inTemp(target, temps, removing)) continue;
           if (reads && !word.redirect && readable.some((r) => existsSync(r) && within(realPath(r), target))) continue;
           return piece;
         }
@@ -328,7 +333,7 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
       scripts.push(...input);
     }
     for (const script of scripts) {
-      const found = outsideFrom(script, root, readable, depth + 1, now);
+      const found = outsideFrom(script, root, readable, temps, depth + 1, now);
       if (found !== undefined) return found;
     }
 
@@ -339,7 +344,7 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
       if (target !== undefined) {
         const path = asPath(target);
         const moved = now.map((f) => resolve(f, path)); // cd takes ".." from the name, not from where a link leads
-        const out = moved.find((f) => !within(realRoot, realPath(f)));
+        const out = moved.find((f) => !within(realRoot, realPath(f)) && !inTemp(realPath(f), temps, false));
         if (out !== undefined && !(reads && readable.some((r) => existsSync(r) && within(realPath(r), realPath(out))))) return target;
         for (const folder of moved) all.add(folder);
         now = next === "&&" ? moved : [...all];
@@ -350,7 +355,7 @@ function outsideFrom(command: string, root: string, readable: readonly string[],
   }
 
   for (const inner of nested) {
-    const found = outsideFrom(inner, root, readable, depth + 1, [...all]);
+    const found = outsideFrom(inner, root, readable, temps, depth + 1, [...all]);
     if (found !== undefined) return found;
   }
   return undefined;

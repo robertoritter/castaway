@@ -35,6 +35,17 @@ function projectOption(need: Ask): string | undefined {
   return undefined;
 }
 
+const tempNames = (need: Ask): string => (need.temps ?? []).map((t) => t.name).join(" and ");
+
+/** The temporary folder for this session; commands there still follow the project's own rules. */
+function tempOption(need: Ask): string | undefined {
+  return need.temps ? `Yes, and allow files in ${tempNames(need)} for this session` : undefined;
+}
+
+function tempAndAllOption(need: Ask, grants: Grants): string | undefined {
+  return need.temps && !grants.all ? `Yes, allow everything in this project and in ${tempNames(need)} for this session` : undefined;
+}
+
 interface Remembered {
   rules: ProjectRules;
   file: string;
@@ -90,7 +101,9 @@ async function ask(
   const session = sessionOption(need);
   const project = remembered ? projectOption(need) : undefined;
   const canAllowAll = !need.warning && need.kind !== "outside";
-  const options = [YES, ...(session ? [session] : []), ...(project ? [project] : []), ...(canAllowAll ? [ALL] : []), NO, NO_WHY];
+  const temp = tempOption(need);
+  const tempAndAll = tempAndAllOption(need, grants);
+  const options = [YES, ...(temp ? [temp] : []), ...(tempAndAll ? [tempAndAll] : []), ...(session ? [session] : []), ...(project ? [project] : []), ...(canAllowAll ? [ALL] : []), NO, NO_WHY];
   const reply = await choose(ctx, need, options);
   if (reply === "interrupt") return interrupt(ctx);
   const answer = reply === "deny" ? undefined : reply.pick;
@@ -98,6 +111,11 @@ async function ask(
   if (answer === YES) return { allowed: true };
   if (answer === ALL) {
     grants.all = true;
+    return { allowed: true };
+  }
+  if (answer && need.temps && (answer === temp || answer === tempAndAll)) {
+    grants.temps.push(...need.temps);
+    if (answer === tempAndAll) grants.all = true;
     return { allowed: true };
   }
   if (answer && answer === project && remembered) {
@@ -202,9 +220,10 @@ export default function permissions(pi: ExtensionAPI): void {
         [
           `Everything in the project: ${grants.all ? "allowed for this session" : "no"}`,
           `Edits: ${grants.edits || grants.all ? "allowed" : "ask each time"}`,
+          `Temporary folder: ${grants.temps.length > 0 ? `${grants.temps.map((t) => t.name).join(", ")} allowed for this session` : "ask each time"}`,
           `Commands allowed: ${families.length > 0 ? families.join(", ") : "none"}`,
           saved,
-          "Read-only commands and test runs never ask. Downloads, installs, scripts shipped by skills and anything outside the project always ask.",
+          "Read-only commands and test runs never ask. Downloads, installs, scripts shipped by skills and anything else outside the project always ask.",
         ].join("\n"),
         "info",
       );

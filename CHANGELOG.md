@@ -4,6 +4,7 @@
 
 - **The approval question always fits the screen.** A long command is shown as its first and last lines; `v` (or Ctrl+O) shows all of it, with space and `b` to scroll, and the choices stay in view. Control characters in a command are shown instead of being sent to the terminal.
 - **Ctrl+C in the approval question stops the agent.** It used to count as "denied", and the model went on another way. Esc still denies only that action.
+- **A temporary folder can be allowed for the session.** When `/tmp` (or `$TMPDIR`) is all that puts a command outside the project, the question offers to allow it, alone or with everything in the project. Never saved. Still asked: anywhere else outside the project, links in the folder that lead elsewhere, and removing or moving what was already there, the folder itself or a wildcard.
 - The terminal title is "Castaway - folder" instead of Pi's "π - folder".
 
 ## 0.2.3
