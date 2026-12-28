@@ -107,6 +107,7 @@ On llama.cpp, reasoning may use up to half of each response, so a long plan does
 | `CASTAWAY_NO_WATCHDOG=1` | Do not stop reasoning that repeats itself |
 | `CASTAWAY_NO_IMAGE_ATTACH=1` | Leave image paths in a message as text instead of attaching the image |
 | `CASTAWAY_NO_IMAGE_MARKERS=1` | Keep Pi's own input box: an image shows as its path until the message is sent |
+| `CASTAWAY_NO_RECHECK_NOTE=1` | Do not tell the model that a repeated check had already passed |
 | `CASTAWAY_NO_FOLLOW_THROUGH=1` | Do not ask the model to do what it announced and did not do |
 | `CASTAWAY_NO_PLAN_SUGGESTION=1` | Do not suggest plan mode for large requests |
 | `CASTAWAY_NO_PROFILE=1`, `CASTAWAY_NO_MAP=1` | Leave the project profile or the project map out of the prompt |
@@ -241,6 +242,7 @@ No llama.cpp, o raciocínio usa no máximo metade de cada resposta, para um plan
 | `CASTAWAY_NO_WATCHDOG=1` | Não interrompe raciocínio que se repete |
 | `CASTAWAY_NO_IMAGE_ATTACH=1` | Deixa caminhos de imagem na mensagem como texto, sem anexar a imagem |
 | `CASTAWAY_NO_IMAGE_MARKERS=1` | Mantém o campo de texto do Pi: a imagem aparece como caminho até o envio |
+| `CASTAWAY_NO_RECHECK_NOTE=1` | Não avisa ao modelo que uma checagem repetida já tinha passado |
 | `CASTAWAY_NO_FOLLOW_THROUGH=1` | Não pede ao modelo que cumpra o que anunciou e não fez |
 | `CASTAWAY_NO_PLAN_SUGGESTION=1` | Não sugere o modo plan para pedidos grandes |
 | `CASTAWAY_NO_PROFILE=1`, `CASTAWAY_NO_MAP=1` | Deixa o perfil ou o mapa do projeto fora do prompt |

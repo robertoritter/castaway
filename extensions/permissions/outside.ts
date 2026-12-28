@@ -56,7 +56,7 @@ function substitutionsIn(text: string): string[] {
 }
 
 /** Splits a script into commands and words the way bash does, as far as paths need it. */
-function parseScript(source: string): Script {
+export function parseScript(source: string): Script {
   const c = source.replace(/\r\n/g, "\n");
   const commands: Command[] = [];
   const nested: string[] = [];

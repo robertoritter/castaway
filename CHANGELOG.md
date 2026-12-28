@@ -7,6 +7,7 @@
 - **A temporary folder can be allowed for the session.** When `/tmp` (or `$TMPDIR`) is all that puts a command outside the project, the question offers to allow it, alone or with everything in the project. Never saved. Still asked: anywhere else outside the project, links in the folder that lead elsewhere, and removing or moving what was already there, the folder itself or a wildcard.
 - **Reasoning has a limit of its own.** On llama.cpp, half of each response is kept for the answer; before, a long plan could use all of it and the file being written came out cut. `"reasoningLimit": 6000` in `castaway.json` sets it in tokens, `0` turns it off, and `/castaway` shows it. Other servers take no such limit per request.
 - **A file cut by the token limit is written in parts.** The cut call is still not executed; the model is now told to start with a short `write` and add the rest with `edit`, instead of sending the whole file again.
+- **Checked work is finished work.** When the model repeats a check that already passed and no project file changed since, the result says so and asks for the final answer. The command still runs. `CASTAWAY_NO_RECHECK_NOTE=1` turns it off.
 - The terminal title is "Castaway - folder" instead of Pi's "π - folder".
 
 ## 0.2.3
