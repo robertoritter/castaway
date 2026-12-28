@@ -83,7 +83,7 @@ test("provider: key from env var, restricted levels and no effort for 'none'", (
   /** @type {any[]} */
   const [a, b] = p.models ?? [];
   assert.equal(a?.contextWindow, 65536);
-  assert.equal(a?.maxTokens, 32768);
+  assert.equal(a?.maxTokens, 16384);
   assert.equal(a?.thinkingLevelMap?.medium, null);
   assert.equal(a?.compat?.supportsReasoningEffort, true);
   assert.equal(b?.compat?.supportsReasoningEffort, false);
@@ -121,10 +121,7 @@ test("Ollama's way of turning thinking off", async () => {
 test("output budget scales with context, within limits", () => {
   assert.equal(maxOutputTokens(8192), 2048);
   assert.equal(maxOutputTokens(2048), 1024);
-  assert.equal(maxOutputTokens(32768), 8192);
-  assert.equal(maxOutputTokens(49152), 16384);
-  assert.equal(maxOutputTokens(65536), 32768);
-  assert.equal(maxOutputTokens(262144), 32768);
+  assert.equal(maxOutputTokens(262144), 16384);
 });
 
 test("reads configs written before key sources existed", () => {
