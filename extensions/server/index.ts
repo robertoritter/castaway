@@ -21,7 +21,7 @@ import {
 import { detectServerType, fetchModels, fetchServerFacts, probeMidSystem, probeReasoning, ProbeError } from "./probe.ts";
 import type { Reasoning } from "./probe.ts";
 import type { ServerInfo } from "./provider.ts";
-import { addressOffered, buildProvider, FALLBACK_CONTEXT, PLACEHOLDER_MODEL, placeholderProvider, LOW_CONTEXT, withOllamaThinkingOff, withThinkingOff } from "./provider.ts";
+import { addressOffered, buildProvider, FALLBACK_CONTEXT, maxOutputTokens, PLACEHOLDER_MODEL, placeholderProvider, LOW_CONTEXT, withOllamaThinkingOff, withThinkingOff } from "./provider.ts";
 import {
   conversationModel,
   emptyServers,
@@ -39,6 +39,7 @@ import {
 } from "./servers.ts";
 import { currentMode } from "../shared/mode.ts";
 import { repairCount } from "../shared/repairs.ts";
+import { describeReasoningLimit, withReasoningLimit } from "./reasoning-limit.ts";
 import { describeSampling, type Sampling, samplingFor, withSampling } from "./sampling.ts";
 import { packageVersion } from "../shared/version.ts";
 
@@ -177,6 +178,7 @@ export default async function server(pi: ExtensionAPI): Promise<void> {
     if (status?.state !== "ready") return undefined;
     let payload = withSampling(event.payload, samplingNow(name, ctx.model?.id ?? ""));
     if (pi.getThinkingLevel() === "off" && status.config.server.type === "llamacpp") payload = withThinkingOff(payload);
+    if (pi.getThinkingLevel() !== "off") payload = withReasoningLimit(payload, status.config.server.type, loadServers(dir)?.reasoningLimit);
     if (pi.getThinkingLevel() === "off" && status.config.server.type === "ollama") payload = withOllamaThinkingOff(payload);
     return payload === event.payload ? undefined : payload;
   });
@@ -337,6 +339,7 @@ export default async function server(pi: ExtensionAPI): Promise<void> {
       `  Context: ${ctxSize.toLocaleString("en-US")} tokens${ctxNote}`,
       `  Images: ${status.info.vision ? "yes (paste with Ctrl+V or drag a file)" : "no"}`,
       `  Reasoning levels: ${describeReasoning(status.info.reasoning)}`,
+      `  Reasoning limit: ${describeReasoningLimit(status.config.server.type, maxOutputTokens(ctxSize), loadServers(dir)?.reasoningLimit)}`,
       `  Sampling: ${describeSampling(samplingNow(name, status.model))}`,
       `  Prompt updates: ${status.info.midSystem ? "added at the end (cache kept)" : "rewrite the first message (cache lost when a mode or plan step changes)"}`,
       `  API key: ${describeKey(status.config.server.key, name)}`,

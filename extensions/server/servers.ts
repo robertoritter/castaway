@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { CastawayConfig } from "./config.ts";
 import { configPath, parseProfile } from "./config.ts";
+import { parseReasoningLimit } from "./reasoning-limit.ts";
 import { parseSampling, type Sampling } from "./sampling.ts";
 
 export const MAIN = "main";
@@ -17,6 +18,8 @@ export interface ServersFile {
   modeModels: Record<string, string>;
   /** Sampling values per mode, or "default" for all (see sampling.ts). */
   sampling?: Record<string, Sampling>;
+  /** Tokens a response may spend on reasoning; 0 for no limit (see reasoning-limit.ts). */
+  reasoningLimit?: number;
 }
 
 export function isServerName(name: string): boolean {
@@ -93,7 +96,8 @@ export function loadServers(dir: string): ServersFile | undefined {
       for (const [mode, model] of Object.entries(r.modeModels)) if (typeof model === "string") modeModels[mode] = model;
     }
     const sampling = parseSampling((raw as { sampling?: unknown }).sampling);
-    return { servers, active, modeModels, ...(Object.keys(sampling).length > 0 ? { sampling } : {}) };
+    const limit = parseReasoningLimit((raw as { reasoningLimit?: unknown }).reasoningLimit);
+    return { servers, active, modeModels, ...(Object.keys(sampling).length > 0 ? { sampling } : {}), ...(limit !== undefined ? { reasoningLimit: limit } : {}) };
   }
   const legacy = parseProfile(raw);
   return legacy ? { servers: { [MAIN]: legacy }, active: MAIN, modeModels: {} } : undefined;
