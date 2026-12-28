@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **The approval question always fits the screen.** A long command is shown as its first and last lines; `v` (or Ctrl+O) shows all of it, with space and `b` to scroll, and the choices stay in view. Control characters in a command are shown instead of being sent to the terminal.
 - **Ctrl+C in the approval question stops the agent.** It used to count as "denied", and the model went on another way. Esc still denies only that action.
