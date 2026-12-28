@@ -3,6 +3,7 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { matchesKey } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { projectRoot } from "../instructions/select.ts";
 import { readableRoots, skillRoots } from "../shared/readable.ts";
@@ -59,6 +60,27 @@ async function choose(ctx: ExtensionContext, need: Ask, options: string[]): Prom
   );
 }
 
+const INTERRUPTED = "The user interrupted the run.";
+
+/** Stops the agent and gives the prompt back: the model is not asked for another way. */
+function interrupt(ctx: ExtensionContext): { allowed: false; reason: string } {
+  ctx.abort();
+  return { allowed: false, reason: INTERRUPTED };
+}
+
+/** The reason for a "No", and whether Ctrl+C was pressed instead of an answer. */
+async function askWhy(ctx: ExtensionContext): Promise<{ why: string; stop: boolean }> {
+  let stop = false;
+  // Pi's input closes the same way for Esc and Ctrl+C, so the key is watched here.
+  const unwatch = ctx.mode === "tui" ? ctx.ui.onTerminalInput((data) => void (stop ||= matchesKey(data, "ctrl+c"))) : undefined;
+  try {
+    const why = (await ctx.ui.input("Why? (sent to the model)"))?.trim() ?? "";
+    return { why, stop };
+  } finally {
+    unwatch?.();
+  }
+}
+
 async function ask(
   ctx: ExtensionContext,
   need: Ask,
@@ -70,6 +92,7 @@ async function ask(
   const canAllowAll = !need.warning && need.kind !== "outside";
   const options = [YES, ...(session ? [session] : []), ...(project ? [project] : []), ...(canAllowAll ? [ALL] : []), NO, NO_WHY];
   const reply = await choose(ctx, need, options);
+  if (reply === "interrupt") return interrupt(ctx);
   const answer = reply === "deny" ? undefined : reply.pick;
 
   if (answer === YES) return { allowed: true };
@@ -94,7 +117,8 @@ async function ask(
     return { allowed: true };
   }
   if (answer === NO_WHY) {
-    const why = (await ctx.ui.input("Why? (sent to the model)"))?.trim();
+    const { why, stop } = await askWhy(ctx);
+    if (stop) return interrupt(ctx);
     if (why) {
       return {
         allowed: false,
@@ -145,6 +169,8 @@ export default function permissions(pi: ExtensionAPI): void {
     }
 
     const turn = queue.then(async () => {
+      // Interrupted while waiting in line: the calls left are not asked about.
+      if (ctx.signal?.aborted) return { allowed: false, reason: INTERRUPTED } as const;
       const need = needsApproval(event.toolName, input, ctx.cwd, grants, [...readableRoots()], [...skillRoots()]);
       if (!need.ask) return { allowed: true } as const;
       return ask(ctx, need, grants, remembered);

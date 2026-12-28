@@ -2,7 +2,7 @@
 // a key that shows all of it, and the choices, which always fit on the screen. Pi's own
 // selector prints its title whole, so a long command pushed the choices out of view.
 
-import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 export interface Question {
   title: string;
@@ -10,8 +10,8 @@ export interface Question {
   options: string[];
 }
 
-/** The option picked, or "deny" when the question was dismissed. */
-export type Answer = { pick: string } | "deny";
+/** The option picked; "deny" for Esc (this action only); "interrupt" for Ctrl+C (the whole run). */
+export type Answer = { pick: string } | "deny" | "interrupt";
 
 /** Lines of the command shown before "show all": the first ones, and the last ones after the gap. */
 const HEAD = 6;
@@ -112,13 +112,15 @@ export class ApprovalPrompt {
       "",
       ...options,
       "",
-      paint.dim(fit(`↑↓ enter choose · ${view}esc deny`)),
+      paint.dim(fit(`↑↓ enter choose · ${view}esc deny · ctrl+c stop the agent`)),
       rule,
     ];
   }
 
   handleInput(data: string): void {
     const { keys, question } = this;
+    // Pi's "cancel" covers both keys; here they mean different things.
+    if (matchesKey(data, "ctrl+c")) return this.done("interrupt");
     if (keys.matches(data, "tui.select.cancel")) return this.done("deny");
     if (keys.matches(data, "tui.select.confirm") || data === "\n") {
       const pick = question.options[this.selected];
