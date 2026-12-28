@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The approval question always fits the screen.** A long command is shown as its first and last lines; `v` (or Ctrl+O) shows all of it, with space and `b` to scroll, and the choices stay in view. Control characters in a command are shown instead of being sent to the terminal.
 - The terminal title is "Castaway - folder" instead of Pi's "π - folder".
 
 ## 0.2.3

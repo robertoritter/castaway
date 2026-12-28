@@ -8,6 +8,7 @@ import { projectRoot } from "../instructions/select.ts";
 import { readableRoots, skillRoots } from "../shared/readable.ts";
 import type { Need } from "./policy.ts";
 import { Grants, needsApproval } from "./policy.ts";
+import { ApprovalPrompt, type Answer } from "./prompt.ts";
 import { loadRules, type ProjectRules, rulesPath, saveRules } from "./store.ts";
 
 type Ask = Extract<Need, { ask: true }>;
@@ -38,6 +39,26 @@ interface Remembered {
   file: string;
 }
 
+/** Asks in the terminal with choices that always fit; elsewhere (RPC) through the host's own dialog. */
+async function choose(ctx: ExtensionContext, need: Ask, options: string[]): Promise<Answer> {
+  if (ctx.mode !== "tui") {
+    const answer = await ctx.ui.select(need.warning ? `${need.title}\n⚠ ${need.warning}` : need.title, options);
+    return answer === undefined ? "deny" : { pick: answer };
+  }
+  const question = { title: need.title, options, ...(need.warning ? { warning: need.warning } : {}) };
+  return ctx.ui.custom<Answer>(
+    (tui, theme, keys, done) =>
+      new ApprovalPrompt(question, () => tui.terminal.rows, keys, done, {
+        title: (s) => theme.fg("accent", theme.bold(s)),
+        text: (s) => theme.fg("text", s),
+        warning: (s) => theme.fg("warning", s),
+        selected: (s) => theme.fg("accent", s),
+        dim: (s) => theme.fg("dim", s),
+      }),
+    { blocked: { kind: "permission", message: need.title.split("\n", 1)[0] ?? "" } },
+  );
+}
+
 async function ask(
   ctx: ExtensionContext,
   need: Ask,
@@ -48,8 +69,8 @@ async function ask(
   const project = remembered ? projectOption(need) : undefined;
   const canAllowAll = !need.warning && need.kind !== "outside";
   const options = [YES, ...(session ? [session] : []), ...(project ? [project] : []), ...(canAllowAll ? [ALL] : []), NO, NO_WHY];
-  const title = need.warning ? `${need.title}\n⚠ ${need.warning}` : need.title;
-  const answer = await ctx.ui.select(title, options);
+  const reply = await choose(ctx, need, options);
+  const answer = reply === "deny" ? undefined : reply.pick;
 
   if (answer === YES) return { allowed: true };
   if (answer === ALL) {
