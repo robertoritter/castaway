@@ -3,7 +3,7 @@
 // per request; when it is reached, the server closes the reasoning and the model answers.
 // Pure: no Pi imports.
 //
-// Default: half of the response. castaway.json may set it:  "reasoningLimit": 6000
+// Default: 16,384 tokens, or half of a response too short for that. castaway.json may set it:  "reasoningLimit": 6000
 // (tokens; 0 turns it off). Other servers have no such field, so nothing is sent to them.
 
 import type { ServerType } from "./config.ts";
@@ -11,6 +11,9 @@ import type { ServerType } from "./config.ts";
 /** Said at the end of a reasoning that was stopped, so the model goes on from its plan. */
 export const STOPPED =
   "\n\nI reached the reasoning limit, so I stop planning here and act on what I have. If there is a long file to write, I write it in parts.\n";
+
+/** Enough for a long plan: one that wrote a good page used 14,700 tokens. */
+const DEFAULT_LIMIT = 16_384;
 
 /** The part of a response the answer always keeps, whatever limit was set. */
 const ANSWER_SHARE = 0.25;
@@ -22,7 +25,7 @@ export function parseReasoningLimit(raw: unknown): number | undefined {
 /** The cap for a response of `maxTokens`, or undefined for none. */
 export function reasoningLimit(maxTokens: number, setting?: number): number | undefined {
   if (setting === 0) return undefined;
-  const limit = Math.min(setting ?? Math.floor(maxTokens / 2), Math.floor(maxTokens * (1 - ANSWER_SHARE)));
+  const limit = Math.min(setting ?? Math.min(DEFAULT_LIMIT, Math.floor(maxTokens / 2)), Math.floor(maxTokens * (1 - ANSWER_SHARE)));
   return limit > 0 ? limit : undefined;
 }
 

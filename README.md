@@ -87,7 +87,7 @@ Skills are read from `.castaway/skills`, `.agents/skills` and `.claude/skills` i
 
 The first time you pick a skill that did not come with Castaway, it shows where the skill is from, the scripts in its folder and warning signs (instructions to run something, network use, installs, compiled programs), and asks before using it. It asks again whenever the skill's files change. Approvals are kept in your settings folder. Skills that come inside a project stay out of Shift+Tab until you review them with `/mode <name>`.
 
-On llama.cpp, reasoning may use up to half of each response, so a long plan does not cut the answer. To change it, add `"reasoningLimit": 6000` (tokens; `0` for no limit) to `~/.castaway/castaway.json`.
+On llama.cpp, reasoning may use up to 16,384 tokens of a response, or half of it when the context is under 64K or filling up, so a long plan does not cut the answer. To change it, add `"reasoningLimit": 6000` (tokens; `0` for no limit) to `~/.castaway/castaway.json`.
 
 ## Environment variables
 
@@ -222,7 +222,7 @@ As skills são lidas de `.castaway/skills`, `.agents/skills` e `.claude/skills`,
 
 Na primeira vez que você escolhe uma skill que não veio com o Castaway, ele mostra de onde ela vem, os scripts da pasta e sinais de alerta (instruções para rodar algo, uso de rede, instalações, programas compilados), e pergunta antes de usar. Pergunta de novo sempre que os arquivos da skill mudam. As aprovações ficam na sua pasta de configuração. Skills que vêm dentro de um projeto ficam fora do Shift+Tab até você revisá-las com `/mode <nome>`.
 
-No llama.cpp, o raciocínio usa no máximo metade de cada resposta, para um plano longo não cortar o que vem depois. Para mudar, acrescente `"reasoningLimit": 6000` (em tokens; `0` tira o limite) em `~/.castaway/castaway.json`.
+No llama.cpp, o raciocínio usa até 16.384 tokens de cada resposta, ou metade dela quando o contexto é menor que 64K ou está enchendo, para um plano longo não cortar o que vem depois. Para mudar, acrescente `"reasoningLimit": 6000` (em tokens; `0` tira o limite) em `~/.castaway/castaway.json`.
 
 ### Variáveis de ambiente
 

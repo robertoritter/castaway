@@ -4,9 +4,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseReasoningLimit, reasoningLimit, withReasoningLimit } from "../extensions/server/reasoning-limit.ts";
+import { maxOutputTokens } from "../extensions/server/provider.ts";
 import { loadServers, saveServers } from "../extensions/server/servers.ts";
 
-test("half of a response goes to reasoning by default, and a set limit always leaves room for the answer", () => {
+test("reasoning gets 16,384 tokens by default, or half of a shorter response, and the answer always keeps room", () => {
+  assert.equal(reasoningLimit(maxOutputTokens(65_536)), 16_384);
+  assert.equal(reasoningLimit(maxOutputTokens(262_144)), 16_384);
+  assert.equal(reasoningLimit(maxOutputTokens(32_768)), 4096);
+  assert.equal(reasoningLimit(32_768, 20_000), 20_000);
   assert.equal(reasoningLimit(16_384), 8192);
   assert.equal(reasoningLimit(16_384, 6000), 6000);
   assert.equal(reasoningLimit(16_384, 50_000), 12_288);

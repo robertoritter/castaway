@@ -21,8 +21,14 @@ export interface ServerInfo {
   vision?: boolean;
 }
 
+/** Kept for the conversation before a response may take more than a quarter of the context. */
+const CONVERSATION = 32_768;
+/** Room for 16,384 tokens of reasoning and as many for the answer (see reasoning-limit.ts). */
+const MAX_RESPONSE = 32_768;
+
+/** The most a response may use: a quarter of a small context, 32,768 tokens from 65,536 up. Pi shortens it as the context fills. */
 export function maxOutputTokens(contextWindow: number): number {
-  return Math.max(1024, Math.min(16_384, Math.floor(contextWindow / 4)));
+  return Math.max(1024, Math.min(MAX_RESPONSE, Math.max(Math.floor(contextWindow / 4), contextWindow - CONVERSATION)));
 }
 
 /**
