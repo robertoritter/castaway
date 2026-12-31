@@ -1,11 +1,18 @@
-// Two ways out of a loop:
+// Three ways out of a loop:
 // - the third identical tool call in a row is blocked, and the model is told to change course;
 // - reasoning or text that repeats itself while it streams is stopped, and the model is
-//   asked to decide and act (at most twice per request). CASTAWAY_NO_WATCHDOG=1 turns this off.
+//   asked to decide and act (at most twice per request);
+// - a command that already gave the same result twice, with no progress since, is blocked even
+//   when others ran in between, and the run is stopped if the model insists (see repeats.ts).
+// CASTAWAY_NO_WATCHDOG=1 turns the last two off.
 
+import { homedir } from "node:os";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { projectRoot } from "../instructions/select.ts";
+import { fingerprint } from "../recheck/recheck.ts";
 import { LoopBreaker } from "./breaker.ts";
 import { LoopWatch } from "./reasoning.ts";
+import { MAX_REFUSALS, REPEAT_REASON, Repeats } from "./repeats.ts";
 
 const MAX_NUDGES = 2;
 const NUDGE =
@@ -13,6 +20,7 @@ const NUDGE =
 
 export default function loopBreaker(pi: ExtensionAPI): void {
   const breaker = new LoopBreaker();
+  const repeats = new Repeats();
   const watch = new LoopWatch();
   const watchdog = process.env.CASTAWAY_NO_WATCHDOG !== "1";
   let nudges = 0;
@@ -22,15 +30,40 @@ export default function loopBreaker(pi: ExtensionAPI): void {
   // A new request from the user starts fresh.
   pi.on("before_agent_start", (event) => {
     breaker.reset();
-    if (event.messageType === "user") nudges = 0;
+    if (event.messageType === "user") {
+      nudges = 0;
+      repeats.reset();
+    }
     return undefined;
   });
-  pi.on("tool_call", (event) => {
+  const filesOf = (cwd: string): string | undefined => {
+    const root = projectRoot(cwd, homedir());
+    return root === homedir() ? undefined : fingerprint(root);
+  };
+  pi.on("tool_call", (event, ctx) => {
     const reason = breaker.check(event.toolName, event.input);
-    return reason ? { block: true, reason } : undefined;
+    if (reason) return { block: true, reason };
+    const command = (event.input as { command?: unknown }).command;
+    if (!watchdog || event.toolName !== "bash" || typeof command !== "string") return undefined;
+    const refused = repeats.check(command, () => filesOf(ctx.cwd));
+    if (refused === 0) return undefined;
+    if (refused >= MAX_REFUSALS) {
+      ctx.abort();
+      if (ctx.hasUI) ctx.ui.notify("The model kept running the same commands with nothing changing, so it was stopped. Its work is kept; send a message to continue.", "warning");
+    }
+    return { block: true, reason: REPEAT_REASON };
   });
 
   if (!watchdog) return;
+  pi.on("tool_result", (event, ctx) => {
+    if ((event.toolName === "edit" || event.toolName === "write") && !event.isError) repeats.reset();
+    const command = (event.input as { command?: unknown }).command;
+    if (event.toolName !== "bash" || typeof command !== "string") return undefined;
+    const output = event.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
+    // A refused call never ran.
+    if (output !== REPEAT_REASON) repeats.ran(command, output, filesOf(ctx.cwd));
+    return undefined;
+  });
   pi.on("message_update", (event, ctx) => {
     const update = event.assistantMessageEvent;
     if (update.type === "thinking_start" || update.type === "text_start") watch.reset();
