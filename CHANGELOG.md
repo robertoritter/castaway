@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- **The slash of a division is not a folder.** `echo $(( seconds / 60 ))` was read as reaching `/`, so it asked every time, even after "allow everything in this project". Commands inside the arithmetic are still checked.
+- **`curl` to this computer is not a download.** Testing a local server (`localhost`, `127.x.x.x`, `[::1]`) follows the normal rules for commands, so an earlier permission covers it. Still asked every time: any other address, redirects (`-L`), proxies, config files, addresses built from variables, and options that read or write files in ways the path rules do not see.
+- **A loop of alternating commands is stopped.** Only the same call three times in a row was blocked. Now a command that gave the same result twice is refused the third time, even with others in between, when no project file changed and nothing new was done since. After five refusals the run stops and says so. `CASTAWAY_NO_WATCHDOG=1` turns it off.
+
 ## 0.3.0
 
 - **The approval question always fits the screen.** A long command is shown as its first and last lines; `v` (or Ctrl+O) shows all of it, with space and `b` to scroll, and the choices stay in view. Control characters in a command are shown instead of being sent to the terminal.
