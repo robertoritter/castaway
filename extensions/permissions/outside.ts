@@ -17,6 +17,8 @@ interface Word {
   brace: boolean;
   /** Set for the target of a redirection. */
   redirect: boolean;
+  /** Part of it comes from $(...), $((...)) or backticks, so the text is incomplete. */
+  substituted?: boolean;
 }
 
 interface Command {
@@ -48,10 +50,20 @@ function substitution(text: string, open: number): { inner: string; end: number 
   return { inner: text.slice(open + 1), end: text.length };
 }
 
+/**
+ * What runs inside $(...), given the text between its parentheses. In $((...)) that is
+ * arithmetic, where "/" divides: only the substitutions in it run. As in bash, it is arithmetic
+ * only when both pairs close together: "$((cat /x) | wc)" is a command.
+ */
+function runs(inner: string): string[] {
+  if (!inner.startsWith("(") || substitution(inner, 0).end !== inner.length - 1 || !inner.endsWith(")")) return [inner];
+  return substitutionsIn(inner.slice(1, -1));
+}
+
 /** The substitutions in text the shell expands but does not run, such as a here-document. */
 function substitutionsIn(text: string): string[] {
   const found = [...text.matchAll(/`([^`]*)`/g)].map((m) => m[1] ?? "");
-  for (let i = text.indexOf("$("); i >= 0; i = text.indexOf("$(", i + 2)) found.push(substitution(text, i + 1).inner);
+  for (let i = text.indexOf("$("); i >= 0; i = text.indexOf("$(", i + 2)) found.push(...runs(substitution(text, i + 1).inner));
   return found;
 }
 
@@ -69,6 +81,10 @@ export function parseScript(source: string): Script {
   const add = (text: string): void => {
     word ??= { text: "", brace: false, redirect: false };
     word.text += text;
+  };
+  const substitute = (): void => {
+    add("");
+    if (word) (word as Word).substituted = true;
   };
   const endWord = (): void => {
     if (!word) return;
@@ -108,23 +124,25 @@ export function parseScript(source: string): Script {
           if (c[i] !== "\n") add(c[i] ?? "");
         } else if (c[i] === "$" && c[i + 1] === "(") {
           const { inner, end } = substitution(c, i + 1);
-          nested.push(inner);
+          nested.push(...runs(inner));
+          substitute();
           i = end;
         } else if (c[i] === "`") {
           const end = c.indexOf("`", i + 1);
           nested.push(c.slice(i + 1, end < 0 ? c.length : end));
+          substitute();
           i = end < 0 ? c.length : end;
         } else add(c[i] ?? "");
       }
     } else if (ch === "$" && after === "(") {
       const { inner, end } = substitution(c, i + 1);
-      nested.push(inner);
-      add("");
+      nested.push(...runs(inner));
+      substitute();
       i = end;
     } else if (ch === "`") {
       const end = c.indexOf("`", i + 1);
       nested.push(c.slice(i + 1, end < 0 ? c.length : end));
-      add("");
+      substitute();
       i = end < 0 ? c.length : end;
     } else if (ch === "#" && !word) {
       while (i + 1 < c.length && c[i + 1] !== "\n") i++;

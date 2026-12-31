@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shellPath, realPath, within } from "../shared/paths.ts";
+import { onlyLocalCurl } from "./local-curl.ts";
 import { follow, outsidePath } from "./outside.ts";
 import { expandHome, skillRunBy } from "./skill-scripts.ts";
 import { inTemp, type TempFolder, tempFolders } from "./temp.ts";
@@ -136,7 +137,9 @@ export function isSafeCommand(command: string, root?: string, temps: readonly Te
 }
 
 export function downloadsOrInstalls(command: string): boolean {
-  return DOWNLOADS.test(command);
+  if (!DOWNLOADS.test(command)) return false;
+  // Asking a server on this computer downloads nothing; any other download still counts.
+  return !onlyLocalCurl(command) || DOWNLOADS.test(command.replace(/(?<![^\s;&|])curl(?!\S)/g, "local"));
 }
 
 /**

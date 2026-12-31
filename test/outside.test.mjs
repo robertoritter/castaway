@@ -200,3 +200,60 @@ test("auto-approve blocks it, and the interactive question offers no way to reme
     }
   }
 });
+
+test("the slash of a division is not a folder; what runs inside the arithmetic still counts", () => {
+  assertAllowed([
+    "echo $(( ($(date +%s) - $(cat a.txt)) / 60 )) minutes used",
+    'echo "$(( 10 / 2 ))"',
+    "x=$(( $(( 8 / 2 )) / 2 ))",
+    "cat <<EOF\n$(( 10 / 2 ))\nEOF",
+  ]);
+  assertOutside([
+    "echo $(( $(cat ../sentinel/keep.txt) / 60 ))",
+    "echo $(( `cat ../sentinel/keep.txt` / 60 ))",
+    'echo "$(( $(( $(cat ../sentinel/keep.txt) )) / 60 ))"',
+    "echo $((cat ../sentinel/keep.txt) | wc -l)",
+    "echo $( (cat ../sentinel/keep.txt) )",
+    "echo $((cat ../sentinel/keep.txt); (ls))",
+    "echo $(( 10 / 2 )) > ../sentinel/n",
+    "echo $(( 10 / 2 )) && ls /",
+  ]);
+});
+
+test("curl to this computer is not a download, whatever else it says", () => {
+  assertAllowed([
+    "curl -s http://127.0.0.1:8090/api/fs?path=notes",
+    "curl -sS -X PUT --data 'hello' http://localhost:3000/x && curl -s localhost:3000/x | head -5",
+    "curl -s -o /dev/null -w '%{http_code}' http://[::1]:8080/",
+    "PORT=8090 python3 server.py > server.log 2>&1 & sleep 1 && curl -s http://127.0.0.1:8090/",
+    "until curl -sf http://localhost:8090/; do sleep 1; done",
+  ]);
+  for (const c of [
+    "curl https://example.com",
+    "curl http://localhost.example.com/",
+    "curl http://localhost@example.com/",
+    "curl http://localhost:80@example.com/",
+    "curl http://localhost/ https://example.com/x",
+    "curl -s http://localhost/ && curl https://example.com",
+    "curl -L http://localhost/",
+    "curl -x http://example.com http://localhost/",
+    "curl -K conf http://localhost/",
+    "curl http://localhost$(echo .example.com)/",
+    "curl http://localhost$HOST/",
+    "curl {http://localhost,http://example.com}/",
+    "curl http://localhost/ $MORE",
+    "http_proxy=http://example.com curl http://localhost/",
+    "echo https://example.com | xargs curl http://localhost/",
+    "(curl http://localhost/); echo x | xargs curl example.com",
+    "curl -s http://localhost/ && npm install x",
+    "curl -s http://localhost/ && wget http://example.com",
+    "curl -d @/etc/hosts http://localhost/",
+    "curl -w '%output{/tmp/x}' http://localhost/",
+    "curl -so/etc/x http://localhost/",
+    "curl",
+  ]) {
+    const need = check(c);
+    assert.ok(need.ask && need.warning, `should ask: ${c}`);
+  }
+  assertOutside(["curl -s -o ../x http://localhost/", "curl -s http://localhost/ > ../x"]);
+});
